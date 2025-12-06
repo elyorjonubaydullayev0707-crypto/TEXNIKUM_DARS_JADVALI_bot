@@ -1,0 +1,100 @@
+import json
+from telegram.ext import Application, CommandHandler, MessageHandler, ContextTypes, filters
+
+TOKEN = "8244061761:AAEprFbO9VxvMT42tDz-WGrsQ_YT77SqaQw"
+ADMIN_ID = 7774999407
+
+def load(filename):
+    with open(f"data/{filename}", "r", encoding="utf-8") as f:
+        return json.load(f)
+
+def save(filename, data):
+    with open(f"data/{filename}", "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+async def start(update, context):
+    await update.message.reply_text(
+        "Assalomu alaykum! Men maktab botiman.\n"
+        "/jadval — Dars jadvali\n"
+        "/kutubxona — Kitoblar ro‘yxati\n"
+        "/yangiliklar — Yangiliklar"
+    )
+
+async def jadval(update, context):
+    data = load("jadval.json")
+    matn = "\n".join([f"📅 {kun.title()}: {fanlar}" for kun, fanlar in data.items()])
+    await update.message.reply_text(matn)
+
+async def kutubxona(update, context):
+    data = load("kutubxona.json")
+    matn = "📚 Kutubxona:\n" + "\n".join(data)
+    await update.message.reply_text(matn)
+
+async def yangiliklar(update, context):
+    data = load("yangiliklar.json")
+    matn = "📰 Yangiliklar:\n" + "\n".join(data)
+    await update.message.reply_text(matn)
+
+async def admin(update, context):
+    if update.effective_user.id != ADMIN_ID:
+        return await update.message.reply_text("Sizga ruxsat yo‘q ❌")
+
+    await update.message.reply_text(
+        "Admin buyruqlari:\n"
+        "/add_jadval KUN FANLAR\n"
+        "/add_kitob NOMI\n"
+        "/add_yangilik MATN"
+    )
+
+async def add_jadval(update, context):
+    if update.effective_user.id != ADMIN_ID:
+        return
+
+    _, kun, *fanlar = update.message.text.split()
+    dars = " ".join(fanlar)
+
+    data = load("jadval.json")
+    data[kun.lower()] = dars
+    save("jadval.json", data)
+
+    await update.message.reply_text("Jadval yangilandi! ✔️")
+
+async def add_kitob(update, context):
+    if update.effective_user.id != ADMIN_ID:
+        return
+
+    kitob = " ".join(update.message.text.split()[1:])
+    data = load("kutubxona.json")
+    data.append(kitob)
+    save("kutubxona.json", data)
+
+    await update.message.reply_text("Kitob qo‘shildi! ✔️")
+
+async def add_yangilik(update, context):
+    if update.effective_user.id != ADMIN_ID:
+        return
+
+    yangilik = " ".join(update.message.text.split()[1:])
+    data = load("yangiliklar.json")
+    data.append(yangilik)
+    save("yangiliklar.json", data)
+
+    await update.message.reply_text("Yangilik qo‘shildi! ✔️")
+
+async def main():
+    app = Application.builder().token(TOKEN).build()
+
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("jadval", jadval))
+    app.add_handler(CommandHandler("kutubxona", kutubxona))
+    app.add_handler(CommandHandler("yangiliklar", yangiliklar))
+
+    app.add_handler(CommandHandler("admin", admin))
+    app.add_handler(CommandHandler("add_jadval", add_jadval))
+    app.add_handler(CommandHandler("add_kitob", add_kitob))
+    app.add_handler(CommandHandler("add_yangilik", add_yangilik))
+
+    await app.run_polling()
+
+import asyncio
+asyncio.run(main())
